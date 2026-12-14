@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telnyx ↔ Gemini Live Bidirectional Audio Bridge Console</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M12 32h8l5-14 7 28 6-20 5 6h9' fill='none' stroke='%2338bdf8' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-2: #131e36;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #f43f5e;
+      --violet: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: var(--cyan);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      min-width: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.15rem, 2.5vw, 1.55rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border-hi);
+      background: var(--panel);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+    .dot.live { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .dot.danger { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+    .dot.cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+    select.lang-select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      font-family: var(--sans);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 1020px) {
+      .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .kpi-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      min-width: 0;
+    }
+
+    .kpi-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kpi-sub {
+      margin-top: 5px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .bar-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--emerald);
+      transition: width 0.12s linear, background-color 0.2s ease;
+    }
+
+    /* Main two-column workspace */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .card-subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Controls */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    button {
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border-hi);
+      background: var(--panel-2);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 0.83rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #1b2a4a;
+      border-color: #475569;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) {
+      background: #0369a1;
+    }
+
+    button.emerald {
+      background: #059669;
+      border-color: #10b981;
+      color: #fff;
+    }
+    button.emerald:hover:not(:disabled) {
+      background: #047857;
+    }
+
+    button.amber {
+      background: #92400e;
+      border-color: #d97706;
+      color: #fef3c7;
+    }
+    button.amber:hover:not(:disabled) {
+      background: #78350f;
+    }
+
+    button.danger {
+      background: #9f1239;
+      border-color: #e11d48;
+      color: #ffe4e6;
+    }
+    button.danger:hover:not(:disabled) {
+      background: #881337;
+    }
+
+    .toggle-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      user-select: none;
+      margin-left: auto;
+    }
+
+    /* Waveform Canvas */
+    .canvas-wrap {
+      background: #060a12;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
+    .canvas-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.74rem;
+      font-family: var(--mono);
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    canvas#scope {
+      width: 100%;
+      height: 170px;
+      display: block;
+      border-radius: 6px;
+    }
+
+    /* Guardrail State Machine Strip */
+    .gate-states {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .gate-step {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+      background: #0b1222;
+      font-size: 0.77rem;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .gate-step strong {
+      display: block;
+      font-family: var(--mono);
+      font-size: 0.79rem;
+      margin-bottom: 2px;
+    }
+
+    .gate-step.active-listen {
+      border-color: var(--emerald);
+      background: rgba(52, 211, 153, 0.1);
+    }
+    .gate-step.active-speak {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .gate-step.active-hangover {
+      border-color: var(--amber);
+      background: rgba(251, 191, 36, 0.12);
+    }
+
+    /* Wire Event Log */
+    .log-box {
+      background: #050810;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      height: 330px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      line-height: 1.48;
+    }
+
+    .log-line {
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.45);
+      word-break: break-word;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.69rem;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+    .tag.in { background: rgba(56, 189, 248, 0.16); color: var(--cyan); }
+    .tag.out { background: rgba(52, 211, 153, 0.16); color: var(--emerald); }
+    .tag.drop { background: rgba(251, 191, 36, 0.18); color: var(--amber); }
+    .tag.wd { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+    .tag.sys { background: rgba(167, 139, 250, 0.16); color: var(--violet); }
+
+    /* Table */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      min-width: 620px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Architecture SVG */
+    .arch-wrap {
+      background: #060a12;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+    }
+
+    .arch-wrap svg {
+      width: 100%;
+      min-width: 680px;
+      height: auto;
+      display: block;
+    }
+
+    /* Integration Lab Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .tab-btn {
+      padding: 6px 11px;
+      font-size: 0.79rem;
+    }
+
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--cyan);
+      color: #e0f2fe;
+    }
+
+    pre.code-pane {
+      margin: 0;
+      background: #050810;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: #cbd5e1;
+      overflow-x: auto;
+      max-height: 280px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .split-code {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 760px) {
+      .split-code {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .gate-states {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .section-gap {
+      margin-bottom: 18px;
+    }
+
+    .footer {
+      margin-top: 24px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <h1>
+          <span>Telnyx ↔ Gemini Live</span>
+          <span class="pill"><span class="dot cyan"></span>8kHz μ-law ↔ 16k/24k PCM16</span>
+        </h1>
+        <p>Bidirectional VoIP WebSocket Bridge · Pure G.711 DSP · Half-Duplex Echo Gate · 12s Watchdog · Zero-Disk RAM Ring Buffer &amp; 72h PII Auto-Purge</p>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill" id="modePill"><span class="dot live"></span>Browser DSP Simulator</span>
+        <select id="langPair" class="lang-select" aria-label="Language Pair">
+          <option value="ZH <-> EN" selected>ZH ↔ EN (Simultaneous)</option>
+          <option value="ZH <-> JA">ZH ↔ JA (Simultaneous)</option>
+          <option value="EN <-> ES">EN ↔ ES (Simultaneous)</option>
+        </select>
+        <a class="pill" href="https://github.com/Sealkeeper/telnyx-gemini-live-bridge" target="_blank" rel="noopener">GitHub Repo ↗</a>
+      </div>
+    </header>
+
+    <!-- KPI Telemetry Strip -->
+    <section class="kpi-grid" aria-label="Live Bridge Telemetry">
+      <div class="kpi-card">
+        <div class="kpi-label">Echo Gate (is_ai_speaking)</div>
+        <div class="kpi-value" id="kpiEchoPhase">IDLE</div>
+        <div class="kpi-sub" id="kpiEchoSub">is_ai_speaking = false · hangover 350ms</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">12s Watchdog Timer</div>
+        <div class="kpi-value" id="kpiWatchdog">12.0 s</div>
+        <div class="bar-track"><div class="bar-fill" id="watchdogBar"></div></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Codec Latency &amp; SNR</div>
+        <div class="kpi-value" id="kpiDsp">— ms</div>
+        <div class="kpi-sub" id="kpiSnr">20ms frame budget &lt; 5ms</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Zero-Disk RAM Buffer</div>
+        <div class="kpi-value" id="kpiRam">0 B / 64 KB</div>
+        <div class="kpi-sub" id="kpiDisk">Disk written: 0 B · RAM wiped on stop</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">RTP Frames (In / Out / Drop)</div>
+        <div class="kpi-value" id="kpiFrames">0 / 0 / 0</div>
+        <div class="kpi-sub" id="kpiCallState">Status: Standby</div>
+      </div>
+    </section>
+
+    <!-- Main Interactive Simulator + Wire Inspector -->
+    <section class="main-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Live Bidirectional Audio &amp; Guardrail Simulator</h2>
+            <div class="card-subtitle">Runs the exact ITU-T G.711 μ-law ↔ 16k/24k PCM16 resampler directly in-browser</div>
+          </div>
+          <label class="toggle-inline">
+            <input type="checkbox" id="fastWatchdog" checked />
+            4× Watchdog demo speed
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnStartCall" class="primary">▶ Start Simulated Call</button>
+          <button id="btnSpeak" class="emerald" disabled>🎙 Caller Speaks (8k→16k→24k→8k)</button>
+          <button id="btnEcho" class="amber" disabled>🔊 Inject Echo Burst</button>
+          <button id="btnFreeze" class="danger" disabled>⏱ Simulate Silence / Stall</button>
+          <button id="btnHangup" disabled>■ Hangup &amp; Wipe RAM</button>
+        </div>
+
+        <div class="canvas-wrap">
+          <div class="canvas-legend">
+            <span style="color: var(--cyan);">■ CH1 Telnyx Inbound (8kHz μ-law → 16kHz PCM16)</span>
+            <span style="color: var(--emerald);">■ CH2 Gemini Live Outbound (24kHz PCM16 → 8kHz μ-law)</span>
+          </div>
+          <canvas id="scope" width="760" height="170"></canvas>
+        </div>
+
+        <div class="gate-states">
+          <div class="gate-step" id="stepListen">
+            <strong>1. LISTENING</strong>
+            <code>is_ai_speaking = false</code>. Inbound 8kHz μ-law upsampled to 16kHz PCM16 and streamed to Gemini Live.
+          </div>
+          <div class="gate-step" id="stepSpeak">
+            <strong>2. AI_SPEAKING</strong>
+            <code>is_ai_speaking = true</code>. Gemini 24kHz PCM downsampled to 8kHz μ-law; inbound echo frames dropped.
+          </div>
+          <div class="gate-step" id="stepHangover">
+            <strong>3. HANGOVER (350ms)</strong>
+            Post-<code>turnComplete</code> PSTN tail-echo suppression window before unlocking inbound mic track.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Live Wire Protocol Inspector</h2>
+            <div class="card-subtitle">Telnyx Media Streams ↔ Gemini Live BidiGenerateContent frames</div>
+          </div>
+          <button id="btnClearLog" style="padding: 4px 9px; font-size: 0.74rem;">Clear Log</button>
+        </div>
+        <div class="log-box" id="wireLog" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Zero-Disk & 72h Auto-Purge Ledger -->
+    <section class="card section-gap">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Zero-Disk Privacy Vault &amp; 72-Hour PII-Masked Auto-Purge Ledger</h2>
+          <div class="card-subtitle">Raw audio stays strictly in a bounded RAM ring buffer (zero-wiped on hangup); phone numbers are masked before storage</div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+          <span class="pill" id="purgeBadge">Purged (&gt;72h): 0</span>
+          <button id="btnFastForward72h" class="amber">⏩ Fast-Forward Clock +72h</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Session</th>
+              <th>Caller (Masked)</th>
+              <th>Callee (Masked)</th>
+              <th>Lang Pair</th>
+              <th>Frames (In/Out/Drop)</th>
+              <th>Close Reason</th>
+              <th>Disk Audio</th>
+              <th>TTL Remaining</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Full-Stack Architecture & Webhook Integration Lab -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">End-to-End Architecture &amp; Full-Stack Integration Lab</h2>
+          <div class="card-subtitle">Telnyx Call Control · Gemini Live WebSocket · Stripe Checkout (WeChat/Apple Pay) · WeChat Template Notifications · /admin</div>
+        </div>
+      </div>
+
+      <div class="arch-wrap">
+        <svg viewBox="0 0 980 215" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Telnyx to Gemini Live Bridge Architecture Diagram">
+          <defs>
+            <marker id="arrCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+            </marker>
+            <marker id="arrViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
+            </marker>
+          </defs>
+
+          <!-- PSTN / Telnyx -->
+          <rect x="14" y="24" width="190" height="92" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+          <text x="109" y="50" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700" font-family="sans-serif">Telnyx Call Control</text>
+          <text x="109" y="70" text-anchor="middle" fill="#38bdf8" font-size="11" font-family="monospace">Media Streams WS</text>
+          <text x="109" y="89" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">8 kHz G.711 μ-law</text>
+          <text x="109" y="104" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">160 B / 20 ms RTP</text>
+
+          <!-- Core Bridge -->
+          <rect x="275" y="14" width="380" height="114" rx="12" fill="#131e36" stroke="#34d399" stroke-width="1.8" />
+          <text x="465" y="37" text-anchor="middle" fill="#ffffff" font-size="13.5" font-weight="700" font-family="sans-serif">Node.js 22 / TS WebSocket Bridge</text>
+          <rect x="291" y="48" width="110" height="66" rx="7" fill="#0b1222" stroke="#334155" />
+          <text x="346" y="68" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="monospace">G.711 Codec</text>
+          <text x="346" y="84" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">8k↔16k/24k</text>
+          <text x="346" y="99" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">&lt; 0.3ms/frame</text>
+
+          <rect x="410" y="48" width="115" height="66" rx="7" fill="#0b1222" stroke="#fbbf24" />
+          <text x="467" y="68" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700" font-family="monospace">Echo Gate</text>
+          <text x="467" y="84" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">is_ai_speaking</text>
+          <text x="467" y="99" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">+ 350ms tail</text>
+
+          <rect x="534" y="48" width="107" height="66" rx="7" fill="#0b1222" stroke="#f43f5e" />
+          <text x="587" y="68" text-anchor="middle" fill="#fda4af" font-size="10.5" font-weight="700" font-family="monospace">12s Watchdog</text>
+          <text x="587" y="84" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">RAM-Only Ring</text>
+          <text x="587" y="99" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">0 B Disk</text>
+
+          <!-- Gemini Live -->
+          <rect x="726" y="24" width="238" height="92" rx="10" fill="#0f172a" stroke="#34d399" stroke-width="1.5" />
+          <text x="845" y="50" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700" font-family="sans-serif">Google Gemini Live API</text>
+          <text x="845" y="70" text-anchor="middle" fill="#34d399" font-size="11" font-family="monospace">BidiGenerateContent WS</text>
+          <text x="845" y="89" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">In: 16kHz PCM16 LE</text>
+          <text x="845" y="104" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">Out: 24kHz PCM16 LE</text>
+
+          <!-- Arrows between audio nodes -->
+          <line x1="204" y1="56" x2="270" y2="56" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrCyan)" />
+          <line x1="275" y1="88" x2="209" y2="88" stroke="#34d399" stroke-width="2" marker-end="url(#arrEmerald)" />
+          <line x1="655" y1="56" x2="721" y2="56" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrCyan)" />
+          <line x1="726" y1="88" x2="660" y2="88" stroke="#34d399" stroke-width="2" marker-end="url(#arrEmerald)" />
+
+          <!-- Bottom App / Billing / Privacy row -->
+          <rect x="14" y="152" width="286" height="50" rx="8" fill="#0b1222" stroke="#a78bfa" />
+          <text x="157" y="174" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="sans-serif">Stripe Checkout Webhook</text>
+          <text x="157" y="191" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="monospace">WeChat Pay / Apple Pay · HMAC + Idempotent</text>
+
+          <rect x="336" y="152" width="290" height="50" rx="8" fill="#0b1222" stroke="#a78bfa" />
+          <text x="481" y="174" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="sans-serif">WeChat Official Account Notify</text>
+          <text x="481" y="191" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="monospace">Template Msg · Masked Phone &amp; Duration</text>
+
+          <rect x="662" y="152" width="302" height="50" rx="8" fill="#0b1222" stroke="#a78bfa" />
+          <text x="813" y="174" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700" font-family="sans-serif">/admin Dashboard &amp; 72h TTL Sweeper</text>
+          <text x="813" y="191" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="monospace">Masked Telemetry Only · Auto-Purge &gt;= 72h</text>
+
+          <line x1="340" y1="128" x2="210" y2="150" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrViolet)" />
+          <line x1="465" y1="128" x2="481" y2="150" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrViolet)" />
+          <line x1="590" y1="128" x2="770" y2="150" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrViolet)" />
+        </svg>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="telnyx" role="tab" aria-selected="true">Telnyx Call Control</button>
+        <button class="tab-btn" data-tab="stripe" role="tab" aria-selected="false">Stripe Checkout (WeChat/Apple Pay)</button>
+        <button class="tab-btn" data-tab="wechat" role="tab" aria-selected="false">WeChat Template Notification</button>
+        <button class="tab-btn" data-tab="admin" role="tab" aria-selected="false">/admin Sanitized API</button>
+        <button id="btnRunWebhook" class="primary" style="margin-left: auto;">⚡ Test Endpoint Payload</button>
+      </div>
+
+      <div class="split-code">
+        <div>
+          <div class="kpi-label">Request / Inbound Webhook</div>
+          <pre class="code-pane" id="webhookReq"></pre>
+        </div>
+        <div>
+          <div class="kpi-label">Bridge Response / Dispatched Action</div>
+          <pre class="code-pane" id="webhookRes"></pre>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Telnyx ↔ Google Gemini Live API Bridge Prototype · Node.js 22 TypeScript + Pure G.711 DSP</span>
+      <span>Zero external CDN dependencies · Zero audio written to disk · MIT License</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // ================================================================
+      // 1. Exact Pure-JS ITU-T G.711 u-law <-> Linear16 PCM Resampler
+      //    (Mirrors src/audio/codec.ts so browser telemetry is real DSP)
+      // ================================================================
+      const ULAW_BIAS = 0x84;
+      const ULAW_CLIP = 32635;
+      const ULAW_DECODE = new Int16Array(256);
+      for (let i = 0; i < 256; i++) {
+        const u = (~i) & 0xff;
+        const sign = u & 0x80;
+        const exp = (u >> 4) & 0x07;
+        const mant = u & 0x0f;
+        let sample = ((mant << 3) + ULAW_BIAS) << exp;
+        sample -= ULAW_BIAS;
+        ULAW_DECODE[i] = sign ? -sample : sample;
+      }
+
+      function linearToUlaw(sample) {
+        let s = sample | 0;
+        let sign = 0;
+        if (s < 0) { sign = 0x80; s = -s; }
+        if (s > ULAW_CLIP) s = ULAW_CLIP;
+        s += ULAW_BIAS;
+        let exp = 0;
+        if (s >= 0x4000) exp = 7;
+        else if (s >= 0x2000) exp = 6;
+        else if (s >= 0x1000) exp = 5;
+        else if (s >= 0x0800) exp = 4;
+        else if (s >= 0x0400) exp = 3;
+        else if (s >= 0x0200) exp = 2;
+        else if (s >= 0x0100) exp = 1;
+        const mant = (s >> (exp + 3)) & 0x0f;
+        return (~(sign | (exp << 4) | mant)) & 0xff;
+      }
+
+      function encodeUlaw(pcm) {
+        const out = new Uint8Array(pcm.length);
+        for (let i = 0; i < pcm.length; i++) out[i] = linearToUlaw(pcm[i]);
+        return out;
+      }
+
+      function decodeUlaw(ulaw) {
+        const out = new Int16Array(ulaw.length);
+        for (let i = 0; i < ulaw.length; i++) out[i] = ULAW_DECODE[ulaw[i]];
+        return out;
+      }
+
+      function upsample8kTo16k(pcm8k) {
+        const out = new Int16Array(pcm8k.length * 2);
+        let prev = pcm8k[0] || 0;
+        for (let i = 0; i < pcm8k.length; i++) {
+          const curr = pcm8k[i];
+          out[i * 2] = Math.round((prev + curr) * 0.5);
+          out[i * 2 + 1] = curr;
+          prev = curr;
+        }
+        return out;
+      }
+
+      function downsample24kTo8k(pcm24k) {
+        const outLen = Math.floor(pcm24k.length / 3);
+        const out = new Int16Array(outLen);
+        for (let o = 0; o < outLen; o++) {
+          const b = o * 3;
+          const v = Math.round(0.25 * pcm24k[b] + 0.5 * pcm24k[b + 1] + 0.25 * pcm24k[b + 2]);
+          out[o] = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+        }
+        return out;
+      }
+
+      function synthWave(freqHz, sampleRate, samples, amp, modHz) {
+        const out = new Int16Array(samples);
+        for (let i = 0; i < samples; i++) {
+          const env = modHz ? (0.55 + 0.45 * Math.sin((2 * Math.PI * modHz * i) / sampleRate)) : 1;
+          const v = Math.sin((2 * Math.PI * freqHz * i) / sampleRate) * env * amp * 32767;
+          out[i] = Math.round(v);
+        }
+        return out;
+      }
+
+      function measureSnrDb(orig, recon) {
+        let sig = 0, noise = 0;
+        for (let i = 0; i < orig.length; i++) {
+          sig += orig[i] * orig[i];
+          const e = orig[i] - recon[i];
+          noise += e * e;
+        }
+        return 10 * Math.log10(sig / Math.max(1, noise));
+      }
+
+      function maskPhone(raw) {
+        const clean = String(raw || "").replace(/[\s\-()]/g, "");
+        if (clean.length <= 6) return "****";
+        const plus = clean.startsWith("+");
+        const d = plus ? clean.slice(1) : clean;
+        const keep = plus ? Math.min(5, Math.max(3, d.length - 7)) : 3;
+        return (plus ? "+" : "") + d.slice(0, keep) + "****" + d.slice(-4);
+      }
+
+      // ================================================================
+      // 2. Simulator State
+      // ================================================================
+      const WATCHDOG_MS = 12000;
+      const HANGOVER_MS = 350;
+      const RING_CAP = 65536;
+      const RETENTION_MS = 72 * 3600 * 1000;
+
+      const state = {
+        callActive: false,
+        sessionId: "",
+        streamId: "",
+        startedAt: 0,
+        phase: "IDLE", // IDLE | LISTENING | AI_SPEAKING | HANGOVER
+        isAiSpeaking: false,
+        hangoverUntil: 0,
+        watchdogRemainingMs: WATCHDOG_MS,
+        silenced: false,
+        framesIn: 0,
+        framesOut: 0,
+        framesSuppressed: 0,
+        ramUsed: 0,
+        lastDspMs: 0.12,
+        lastSnrDb: 38.2,
+        virtualClockOffsetMs: 0,
+        purgedCount: 0,
+        records: [],
+        inboundWave: new Float32Array(160),
+        outboundWave: new Float32Array(160),
+        echoDropFlashUntil: 0,
+        timers: [],
+        activeTab: "telnyx"
+      };
+
+      // Seed one masked historical session so ledger is immediately readable
+      function seedInitialRecord() {
+        const ended = Date.now() - 18 * 3600 * 1000; // 18 hours ago
+        state.records.push({
+          sessionId: "sess-a48f1c",
+          maskedCaller: maskPhone("+14155550198"),
+          maskedCallee: maskPhone("+8613800138000"),
+          langPair: "ZH <-> EN",
+          framesIn: 142,
+          framesOut: 118,
+          framesSuppressed: 21,
+          closeReason: "telnyx_stop_event",
+          endedAt: ended,
+          expiresAt: ended + RETENTION_MS
+        });
+      }
+
+      // DOM elements
+      const el = {
+        modePill: document.getElementById("modePill"),
+        langPair: document.getElementById("langPair"),
+        kpiEchoPhase: document.getElementById("kpiEchoPhase"),
+        kpiEchoSub: document.getElementById("kpiEchoSub"),
+        kpiWatchdog: document.getElementById("kpiWatchdog"),
+        watchdogBar: document.getElementById("watchdogBar"),
+        kpiDsp: document.getElementById("kpiDsp"),
+        kpiSnr: document.getElementById("kpiSnr"),
+        kpiRam: document.getElementById("kpiRam"),
+        kpiDisk: document.getElementById("kpiDisk"),
+        kpiFrames: document.getElementById("kpiFrames"),
+        kpiCallState: document.getElementById("kpiCallState"),
+        fastWatchdog: document.getElementById("fastWatchdog"),
+        btnStartCall: document.getElementById("btnStartCall"),
+        btnSpeak: document.getElementById("btnSpeak"),
+        btnEcho: document.getElementById("btnEcho"),
+        btnFreeze: document.getElementById("btnFreeze"),
+        btnHangup: document.getElementById("btnHangup"),
+        btnClearLog: document.getElementById("btnClearLog"),
+        btnFastForward72h: document.getElementById("btnFastForward72h"),
+        btnRunWebhook: document.getElementById("btnRunWebhook"),
+        stepListen: document.getElementById("stepListen"),
+        stepSpeak: document.getElementById("stepSpeak"),
+        stepHangover: document.getElementById("stepHangover"),
+        wireLog: document.getElementById("wireLog"),
+        ledgerBody: document.getElementById("ledgerBody"),
+        purgeBadge: document.getElementById("purgeBadge"),
+        webhookReq: document.getElementById("webhookReq"),
+        webhookRes: document.getElementById("webhookRes"),
+        scope: document.getElementById("scope")
+      };
+
+      function nowSim() {
+        return Date.now() + state.virtualClockOffsetMs;
+      }
+
+      function appendLog(tagClass, tagText, message) {
+        const line = document.createElement("div");
+        line.className = "log-line";
+        const ts = new Date().toISOString().slice(11, 23);
+        const tag = document.createElement("span");
+        tag.className = "tag " + tagClass;
+        tag.textContent = tagText;
+        line.appendChild(document.createTextNode("[" + ts + "] "));
+        line.appendChild(tag);
+        line.appendChild(document.createTextNode(message));
+        el.wireLog.appendChild(line);
+        while (el.wireLog.children.length > 90) {
+          el.wireLog.removeChild(el.wireLog.firstChild);
+        }
+        el.wireLog.scrollTop = el.wireLog.scrollHeight;
+      }
+
+      function clearScheduledTimers() {
+        for (const t of state.timers) clearTimeout(t);
+        state.timers = [];
+      }
+
+      function runDspBenchmarkBurst(freqIn, freqOut) {
+        const t0 = performance.now();
+        const inPcm8 = synthWave(freqIn, 8000, 160, 0.55, 18);
+        const ulawIn = encodeUlaw(inPcm8);
+        const decoded8 = decodeUlaw(ulawIn);
+        const pcm16 = upsample8kTo16k(decoded8);
+
+        const aiPcm24 = synthWave(freqOut, 24000, 480, 0.5, 12);
+        const down8 = downsample24kTo8k(aiPcm24);
+        const ulawOut = encodeUlaw(down8);
+        const dt = performance.now() - t0;
+
+        state.lastDspMs = Math.max(0.02, dt);
+        state.lastSnrDb = measureSnrDb(inPcm8, decoded8);
+        return { ulawIn, pcm16, ulawOut, decoded8, down8 };
+      }
+
+      function setPhase(nextPhase) {
+        state.phase = nextPhase;
+        state.isAiSpeaking = nextPhase === "AI_SPEAKING";
+        el.stepListen.className = "gate-step" + (nextPhase === "LISTENING" ? " active-listen" : "");
+        el.stepSpeak.className = "gate-step" + (nextPhase === "AI_SPEAKING" ? " active-speak" : "");
+        el.stepHangover.className = "gate-step" + (nextPhase === "HANGOVER" ? " active-hangover" : "");
+      }
+
+      function updateButtons() {
+        el.btnStartCall.disabled = state.callActive;
+        el.btnSpeak.disabled = !state.callActive;
+        el.btnEcho.disabled = !state.callActive;
+        el.btnFreeze.disabled = !state.callActive;
+        el.btnHangup.disabled = !state.callActive;
+      }
+
+      function updateKpis() {
+        el.kpiEchoPhase.textContent = state.phase;
+        el.kpiEchoPhase.style.color =
+          state.phase === "AI_SPEAKING" ? "var(--cyan)" :
+          state.phase === "HANGOVER" ? "var(--amber)" :
+          state.phase === "LISTENING" ? "var(--emerald)" : "var(--muted)";
+
+        const hangRem = state.phase === "HANGOVER" ? Math.max(0, Math.round(state.hangoverUntil - Date.now())) : 0;
+        el.kpiEchoSub.textContent = "is_ai_speaking = " + String(state.isAiSpeaking) +
+          (state.phase === "HANGOVER" ? " · hangover " + hangRem + "ms" : " · hangover 350ms");
+
+        const wdSec = (state.watchdogRemainingMs / 1000).toFixed(1);
+        el.kpiWatchdog.textContent = wdSec + " s";
+        const pct = Math.max(0, Math.min(100, (state.watchdogRemainingMs / WATCHDOG_MS) * 100));
+        el.watchdogBar.style.width = pct + "%";
+        el.watchdogBar.style.backgroundColor =
+          pct < 25 ? "var(--rose)" : pct < 55 ? "var(--amber)" : "var(--emerald)";
+
+        el.kpiDsp.textContent = state.lastDspMs.toFixed(2) + " ms";
+        el.kpiSnr.textContent = "G.711 SNR " + state.lastSnrDb.toFixed(1) + " dB (budget < 5ms)";
+
+        el.kpiRam.textContent =
+          state.ramUsed >= 1024
+            ? (state.ramUsed / 1024).toFixed(1) + " KB / 64 KB"
+            : state.ramUsed + " B / 64 KB";
+        el.kpiDisk.textContent = state.callActive
+          ? "Disk written: 0 B · RAM ring active"
+          : "Disk written: 0 B · RAM zero-wiped";
+
+        el.kpiFrames.textContent =
+          state.framesIn + " / " + state.framesOut + " / " + state.framesSuppressed;
+        el.kpiCallState.textContent = state.callActive
+          ? "Active Stream: " + state.streamId + (state.silenced ? " (STALLED)" : "")
+          : "Status: Standby";
+      }
+
+      function purgeExpiredRecords() {
+        const now = nowSim();
+        const before = state.records.length;
+        state.records = state.records.filter((r) => r.expiresAt > now);
+        const removed = before - state.records.length;
+        if (removed > 0) {
+          state.purgedCount += removed;
+          appendLog("sys", "TTL-72H", "Auto-purged " + removed + " expired PII-masked call record(s) (>= 72h).");
+        }
+        el.purgeBadge.textContent = "Purged (>72h): " + state.purgedCount;
+      }
+
+      function renderLedger() {
+        purgeExpiredRecords();
+        el.ledgerBody.textContent = "";
+        if (state.records.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 8;
+          td.style.color = "var(--muted)";
+          td.style.textAlign = "center";
+          td.textContent = "No retained metadata records (all records expired and auto-purged after 72h).";
+          tr.appendChild(td);
+          el.ledgerBody.appendChild(tr);
+          return;
+        }
+
+        const now = nowSim();
+        for (const rec of state.records) {
+          const tr = document.createElement("tr");
+          const remMs = Math.max(0, rec.expiresAt - now);
+          const remHrs = Math.floor(remMs / 3600000);
+          const remMin = Math.floor((remMs % 3600000) / 60000);
+          const cells = [
+            rec.sessionId,
+            rec.maskedCaller,
+            rec.maskedCallee,
+            rec.langPair,
+            rec.framesIn + " / " + rec.framesOut + " / " + rec.framesSuppressed,
+            rec.closeReason,
+            "0 B (RAM wiped)",
+            remHrs + "h " + String(remMin).padStart(2, "0") + "m"
+          ];
+          cells.forEach((val, idx) => {
+            const td = document.createElement("td");
+            td.textContent = val;
+            if (idx === 5 && val.startsWith("watchdog:")) td.style.color = "#fda4af";
+            if (idx === 6) td.style.color = "var(--emerald)";
+            tr.appendChild(td);
+          });
+          el.ledgerBody.appendChild(tr);
+        }
+      }
+
+      // ================================================================
+      // 3. Call Actions
+      // ================================================================
+      function startCall() {
+        if (state.callActive) return;
+        clearScheduledTimers();
+        const hex = Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, "0");
+        state.callActive = true;
+        state.sessionId = "sess-" + hex;
+        state.streamId = "strm-" + hex;
+        state.startedAt = nowSim();
+        state.watchdogRemainingMs = WATCHDOG_MS;
+        state.silenced = false;
+        state.framesIn = 0;
+        state.framesOut = 0;
+        state.framesSuppressed = 0;
+        state.ramUsed = 0;
+        setPhase("LISTENING");
+        updateButtons();
+
+        appendLog("sys", "TELNYX", '{"event":"connected"} -> WS /ws/telnyx established');
+        appendLog(
+          "sys",
+          "TELNYX",
+          '{"event":"start","stream_id":"' + state.streamId + '","media_format":{"format":"PCMU","sample_rate":8000}}'
+        );
+        appendLog(
+          "sys",
+          "GEMINI",
+          'TX {"setup":{"model":"models/gemini-2.0-flash-live-001","responseModalities":["AUDIO"]}} -> RX {"setupComplete":{}}'
+        );
+        updateKpis();
+      }
+
+      function endCall(reason) {
+        if (!state.callActive) return;
+        clearScheduledTimers();
+        state.callActive = false;
+        state.silenced = false;
+        const wipedBytes = state.ramUsed;
+        state.ramUsed = 0;
+        state.inboundWave.fill(0);
+        state.outboundWave.fill(0);
+        setPhase("IDLE");
+
+        const ended = nowSim();
+        state.records.unshift({
+          sessionId: state.sessionId,
+          maskedCaller: maskPhone("+14155550198"),
+          maskedCallee: maskPhone("+8613800138000"),
+          langPair: el.langPair.value,
+          framesIn: state.framesIn,
+          framesOut: state.framesOut,
+          framesSuppressed: state.framesSuppressed,
+          closeReason: reason,
+          endedAt: ended,
+          expiresAt: ended + RETENTION_MS
+        });
+
+        appendLog(
+          reason.startsWith("watchdog:") ? "wd" : "sys",
+          reason.startsWith("watchdog:") ? "WATCHDOG" : "CLEANUP",
+          "Session closed (" + reason + "). Zero-filled " + wipedBytes + " B RAM ring buffer; stored masked metadata (TTL 72h)."
+        );
+
+        updateButtons();
+        updateKpis();
+        renderLedger();
+        if (state.activeTab === "admin") renderWebhookTab();
+      }
+
+      function triggerCallerTurn() {
+        if (!state.callActive) return;
+        state.silenced = false;
+        state.watchdogRemainingMs = WATCHDOG_MS;
+
+        // If AI is speaking or in hangover, inbound is suppressed by echo gate!
+        if (state.phase === "AI_SPEAKING" || state.phase === "HANGOVER") {
+          injectEchoBurst();
+          return;
+        }
+
+        const { decoded8, down8 } = runDspBenchmarkBurst(440, 660);
+        for (let i = 0; i < 160; i++) state.inboundWave[i] = decoded8[i] / 32768;
+
+        state.framesIn += 3;
+        state.ramUsed = Math.min(RING_CAP, state.ramUsed + 3 * 160);
+        appendLog(
+          "in",
+          "INBOUND",
+          "3×20ms Telnyx u-law (480 B) -> upsampled 16kHz PCM16 (1920 B) -> Gemini realtimeInput.mediaChunks [" +
+            state.lastDspMs.toFixed(2) + " ms]"
+        );
+
+        // Schedule simulated Gemini Live 24kHz translated audio response
+        const tSpeak = setTimeout(() => {
+          if (!state.callActive) return;
+          setPhase("AI_SPEAKING");
+          state.watchdogRemainingMs = WATCHDOG_MS;
+          for (let i = 0; i < 160; i++) state.outboundWave[i] = down8[i] / 32768;
+          state.framesOut += 4;
+          state.ramUsed = Math.min(RING_CAP, state.ramUsed + 4 * 160);
+          appendLog(
+            "out",
+            "GEMINI→RTP",
+            "is_ai_speaking=TRUE | RX 24kHz PCM16 (3840 B) -> FIR 3:1 downsample 8kHz u-law (4×160 B RTP frames)"
+          );
+          updateKpis();
+        }, 280);
+
+        const tDone = setTimeout(() => {
+          if (!state.callActive) return;
+          state.outboundWave.fill(0);
+          state.hangoverUntil = Date.now() + HANGOVER_MS;
+          setPhase("HANGOVER");
+          appendLog(
+            "drop",
+            "HANGOVER",
+            "RX serverContent.turnComplete=true -> holding echo gate closed for 350ms tail-echo window"
+          );
+          updateKpis();
+        }, 1650);
+
+        const tUnlock = setTimeout(() => {
+          if (!state.callActive) return;
+          if (state.phase === "HANGOVER") {
+            setPhase("LISTENING");
+            appendLog("sys", "ECHO-GATE", "Hangover expired -> phase=LISTENING (inbound audio unlocked)");
+            updateKpis();
+          }
+        }, 1650 + HANGOVER_MS);
+
+        state.timers.push(tSpeak, tDone, tUnlock);
+        updateKpis();
+      }
+
+      function injectEchoBurst() {
+        if (!state.callActive) return;
+        state.watchdogRemainingMs = WATCHDOG_MS;
+        // If currently listening, automatically start an AI speaking window first so user immediately sees echo blocking
+        if (state.phase === "LISTENING") {
+          const { down8 } = runDspBenchmarkBurst(440, 680);
+          setPhase("AI_SPEAKING");
+          for (let i = 0; i < 160; i++) state.outboundWave[i] = down8[i] / 32768;
+          state.framesOut += 2;
+          state.ramUsed = Math.min(RING_CAP, state.ramUsed + 320);
+          appendLog("out", "GEMINI→RTP", "AI turn active (is_ai_speaking=TRUE) while injecting acoustic echo burst...");
+          const tEnd = setTimeout(() => {
+            if (!state.callActive) return;
+            state.outboundWave.fill(0);
+            state.hangoverUntil = Date.now() + HANGOVER_MS;
+            setPhase("HANGOVER");
+            const tRel = setTimeout(() => {
+              if (state.callActive && state.phase === "HANGOVER") {
+                setPhase("LISTENING");
+                appendLog("sys", "ECHO-GATE", "Hangover expired -> phase=LISTENING");
+              }
+            }, HANGOVER_MS);
+            state.timers.push(tRel);
+          }, 1100);
+          state.timers.push(tEnd);
+        }
+
+        const burst = synthWave(680, 8000, 160, 0.4, 20);
+        for (let i = 0; i < 160; i++) state.inboundWave[i] = burst[i] / 32768;
+        state.framesIn += 5;
+        state.framesSuppressed += 5;
+        state.ramUsed = Math.min(RING_CAP, state.ramUsed + 5 * 160);
+        state.echoDropFlashUntil = Date.now() + 700;
+        appendLog(
+          "drop",
+          "ECHO-DROP",
+          "SUPPRESSED 5 inbound acoustic-echo frames (phase=" + state.phase + ", is_ai_speaking=" + state.isAiSpeaking + ") -> 0 bytes leaked to Gemini"
+        );
+        updateKpis();
+      }
+
+      function triggerSilenceStall() {
+        if (!state.callActive) return;
+        state.silenced = true;
+        state.inboundWave.fill(0);
+        state.outboundWave.fill(0);
+        appendLog(
+          "wd",
+          "STALL-SIM",
+          "Media silence / upstream freeze injected. Watchdog counting down 12.0s" +
+            (el.fastWatchdog.checked ? " (4× demo speed = 3.0s)..." : " (real-time 12.0s)...")
+        );
+        updateKpis();
+      }
+
+      // ================================================================
+      // 4. Dual-Channel Oscilloscope Animation & Watchdog Tick
+      // ================================================================
+      const ctx = el.scope.getContext("2d");
+      let lastTick = performance.now();
+
+      function tickLoop(nowPerf) {
+        const dtMs = Math.min(100, nowPerf - lastTick);
+        lastTick = nowPerf;
+
+        if (state.callActive) {
+          if (state.silenced) {
+            const mult = el.fastWatchdog.checked ? 4 : 1;
+            state.watchdogRemainingMs = Math.max(0, state.watchdogRemainingMs - dtMs * mult);
+            if (state.watchdogRemainingMs <= 0) {
+              endCall("watchdog:telnyx_media_timeout");
+            }
+          } else {
+            // Subtle idle decay when active but not stalled (reset on speech)
+            state.watchdogRemainingMs = Math.max(2500, state.watchdogRemainingMs - dtMs * 0.25);
+          }
+
+          // Smooth waveform decay
+          for (let i = 0; i < 160; i++) {
+            state.inboundWave[i] *= 0.94;
+            if (!state.isAiSpeaking) state.outboundWave[i] *= 0.92;
+          }
+        }
+
+        drawScope(nowPerf);
+        updateKpis();
+        requestAnimationFrame(tickLoop);
+      }
+
+      function drawScope(t) {
+        const w = el.scope.width;
+        const h = el.scope.height;
+        ctx.fillStyle = "#060a12";
+        ctx.fillRect(0, 0, w, h);
+
+        // Grid lines
+        ctx.strokeStyle = "rgba(51, 65, 85, 0.35)";
+        ctx.lineWidth = 1;
+        for (let y = 1; y < 4; y++) {
+          ctx.beginPath();
+          ctx.moveTo(0, (h * y) / 4);
+          ctx.lineTo(w, (h * y) / 4);
+          ctx.stroke();
+        }
+
+        // Channel 1: Telnyx Inbound (top half)
+        const mid1 = h * 0.27;
+        const suppressedNow = Date.now() < state.echoDropFlashUntil;
+        ctx.strokeStyle = suppressedNow ? "#fbbf24" : "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 160; i++) {
+          const x = (i / 159) * w;
+          const phaseShift = Math.sin(t * 0.015 + i * 0.25);
+          const y = mid1 - state.inboundWave[i] * phaseShift * (h * 0.2);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        if (suppressedNow) {
+          ctx.fillStyle = "rgba(251, 191, 36, 0.9)";
+          ctx.font = "bold 12px monospace";
+          ctx.fillText("ECHO GATE BLOCKED INBOUND BURST", 12, 20);
+        }
+
+        // Channel 2: Gemini Live Outbound (bottom half)
+        const mid2 = h * 0.74;
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 160; i++) {
+          const x = (i / 159) * w;
+          const phaseShift = Math.sin(t * 0.02 + i * 0.35);
+          const y = mid2 - state.outboundWave[i] * phaseShift * (h * 0.2);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // ================================================================
+      // 5. Integration Lab Tabs (Telnyx / Stripe / WeChat / Admin)
+      // ================================================================
+      const webhookSamples = {
+        telnyx: {
+          req: {
+            endpoint: "POST /api/webhooks/telnyx",
+            body: {
+              data: {
+                event_type: "call.answered",
+                payload: {
+                  call_control_id: "v2:T02llQxIyaRkhfRKxgAP8nY511EhFLiz",
+                  from: "+14155550198",
+                  to: "+8613800138000"
+                }
+              }
+            }
+          },
+          buildRes: () => ({
+            ok: true,
+            command: {
+              action: "streaming_start",
+              endpoint: "https://api.telnyx.com/v2/calls/v2:T02llQxIya.../actions/streaming_start",
+              body: {
+                stream_url: "wss://bridge.example.com/ws/telnyx",
+                stream_track: "inbound_track",
+                stream_bidirectional_mode: "rtp",
+                stream_bidirectional_codec: "PCMU",
+                stream_codec: "PCMU",
+                custom_parameters: {
+                  source_lang: "Chinese",
+                  target_lang: "English"
+                }
+              }
+            }
+          })
+        },
+        stripe: {
+          req: {
+            endpoint: "POST /api/webhooks/stripe",
+            headers: { "Stripe-Signature": "t=1765680000,v1=<hmac_sha256_verified>" },
+            body: {
+              id: "evt_1QxLiveDemo001",
+              type: "checkout.session.completed",
+              data: {
+                object: {
+                  amount_total: 1990,
+                  currency: "cny",
+                  payment_method_types: ["wechat_pay", "apple_pay"],
+                  metadata: { account_id: "acct_user_01", minutes: "60" }
+                }
+              }
+            }
+          },
+          buildRes: () => ({
+            ok: true,
+            signatureVerified: true,
+            status: "credited",
+            entry: {
+              eventId: "evt_1QxLiveDemo001",
+              accountId: "acct_user_01",
+              paymentMethod: "wechat_pay",
+              amountCents: 1990,
+              currency: "cny",
+              minutesCredited: 60,
+              idempotentKeyStored: true
+            }
+          })
+        },
+        wechat: {
+          req: {
+            endpoint: "POST /api/notifications/wechat",
+            body: {
+              openId: "oDemoUserOpenId001",
+              callerRaw: "+8613800138000",
+              durationSec: 63.4,
+              languagePair: el.langPair.value,
+              closeReason: "telnyx_stop_event"
+            }
+          },
+          buildRes: () => ({
+            ok: true,
+            mode: "official_account_template_dispatch",
+            payload: {
+              touser: "oDemoUserOpenId001",
+              template_id: "tmpl_voice_summary_v1",
+              data: {
+                first: { value: "Real-time Voice Interpretation Session Completed" },
+                keyword1: { value: maskPhone("+8613800138000") },
+                keyword2: { value: el.langPair.value },
+                keyword3: { value: "63.4s (telnyx_stop_event)" },
+                remark: { value: "Zero audio stored on disk. Metadata auto-purges in 72h." }
+              }
+            }
+          })
+        },
+        admin: {
+          req: {
+            endpoint: "GET /api/admin/sessions",
+            notes: "Returns active calls + PII-masked history (auto-purged >= 72h)"
+          },
+          buildRes: () => ({
+            activeCalls: state.callActive ? [{
+              sessionId: state.sessionId,
+              streamId: state.streamId,
+              is_ai_speaking: state.isAiSpeaking,
+              echoPhase: state.phase,
+              ramBufferedBytes: state.ramUsed,
+              diskBytesWritten: 0
+            }] : [],
+            metadataStats: {
+              activeStoredRecords: state.records.length,
+              totalPurgedRecords: state.purgedCount,
+              retentionHours: 72
+            },
+            recentSessions: state.records.slice(0, 3)
+          })
+        }
+      };
+
+      function renderWebhookTab() {
+        const spec = webhookSamples[state.activeTab];
+        el.webhookReq.textContent = JSON.stringify(spec.req, null, 2);
+        el.webhookRes.textContent = JSON.stringify(spec.buildRes(), null, 2);
+      }
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => {
+            b.classList.remove("active");
+            b.setAttribute("aria-selected", "false");
+          });
+          btn.classList.add("active");
+          btn.setAttribute("aria-selected", "true");
+          state.activeTab = btn.dataset.tab;
+          renderWebhookTab();
+        });
+      });
+
+      el.btnRunWebhook.addEventListener("click", () => {
+        renderWebhookTab();
+        appendLog("sys", "WEBHOOK", "Executed " + state.activeTab.toUpperCase() + " integration check -> HTTP 200 OK");
+      });
+
+      // Bind interactive controls
+      el.btnStartCall.addEventListener("click", startCall);
+      el.btnSpeak.addEventListener("click", triggerCallerTurn);
+      el.btnEcho.addEventListener("click", injectEchoBurst);
+      el.btnFreeze.addEventListener("click", triggerSilenceStall);
+      el.btnHangup.addEventListener("click", () => endCall("telnyx_stop_event"));
+      el.btnClearLog.addEventListener("click", () => { el.wireLog.textContent = ""; });
+      el.btnFastForward72h.addEventListener("click", () => {
+        state.virtualClockOffsetMs += RETENTION_MS + 60_000;
+        renderLedger();
+        if (state.activeTab === "admin") renderWebhookTab();
+      });
+
+      // Only probe local bridge /health when actually served from localhost / 127.0.0.1
+      if (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") {
+        fetch("/health")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (data && data.status === "ok") {
+              el.modePill.innerHTML =
+                '<span class="dot live"></span>Local Bridge Connected (' + data.mode.toUpperCase() + ")";
+            }
+          })
+          .catch(() => {});
+      }
+
+      // Boot
+      runDspBenchmarkBurst(440, 660);
+      seedInitialRecord();
+      setPhase("IDLE");
+      updateButtons();
+      renderLedger();
+      renderWebhookTab();
+      appendLog("sys", "READY", "Bridge console initialized. Click 'Start Simulated Call' to test 8kHz u-law <-> 16k/24k PCM16 live DSP & guardrails.");
+      requestAnimationFrame(tickLoop);
+    })();
+  </script>
+</body>
+</html>

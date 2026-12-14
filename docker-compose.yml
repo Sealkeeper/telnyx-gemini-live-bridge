@@ -1,0 +1,15 @@
+services:
+  bridge:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - HOST=0.0.0.0
+      - MOCK_GEMINI=${MOCK_GEMINI:-true}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_LIVE_MODEL=${GEMINI_LIVE_MODEL:-models/gemini-2.0-flash-live-001}
+      - WATCHDOG_TIMEOUT_MS=${WATCHDOG_TIMEOUT_MS:-12000}
+      - ECHO_HANGOVER_MS=${ECHO_HANGOVER_MS:-350}
+      - METADATA_RETENTION_HOURS=${METADATA_RETENTION_HOURS:-72}
+    restart: unless-stopped
